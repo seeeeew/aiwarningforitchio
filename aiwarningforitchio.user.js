@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI warning for itch.io
 // @namespace    https://github.com/seeeeew/aiwarningforitchio
-// @version      0.1.0
+// @version      0.2.0
 // @description  Shows a warning popup on itch.io pages of products containing AI generated content.
 // @author       seeeeew
 // @homepage     https://github.com/seeeeew/aiwarningforitchio
@@ -17,36 +17,19 @@
 
 (async function() {
 
-	const aitags = [
-		"ai-generated",
-		"ai-generated-graphics",
-		"ai-generated-audio",
-		"ai-generated-text",
-		"ai-generated-code"
-	];
-
 	if (document.body.dataset.page_name !== "view_game") return;
 
-	async function fetchData() {
-		const dataurl = window.location.origin + window.location.pathname + "/data.json";
-		const response = await fetch(dataurl);
-		if (response?.status !== 200) return;
-		const data = await response.json();
-		const tags = data?.tags;
-		const title = data?.title;
-		return {title, tags};
-	}
-
-	function checkAITags(tags) {
+	function getAIData() {
 		let hasai = false;
+		const tags = [...document.querySelectorAll(".more_information_toggle .info_panel_wrapper a[href^='https://itch.io/games/']")].map(a => a.href.replace(/^.*\//, ""));
 		const aitypes = [
 			"graphics",
 			"audio",
 			"text",
 			"code"
-		].filter((type) => tags.includes("ai-generated-" + type));
+		].filter(type => tags.includes("tag-ai-generated-" + type) || tags.includes("ai-" + type));
 		for (const tag of tags) {
-			const match = tag.match(/^ai-generated(?:-(?<type>.*))?$/);
+			const match = tag.match(/^(?:tag-ai-generated|ai(?:-assisted)?)(?:-(?<type>.*))?$/);
 			if (match) {
 				hasai = true;
 				const type = match.groups.type;
@@ -64,12 +47,6 @@
 	function injectStyle() {
 		const style = document.createElement("style");
 		style.innerHTML = `
-			.aiwarning_active {
-				-webkit-animation-play-state: paused !important;
-				-moz-animation-play-state: paused !important;
-				-o-animation-play-state: paused !important;
-				animation-play-state: paused !important;
-			}
 			.aiwarning_container {
 				position: fixed;
 				inset: 0px;
@@ -79,8 +56,6 @@
 				display: flex;
 				justify-content: center;
 				align-items: center;
-				transition: opacity 150ms;
-				animation: none;
 			}
 			.aiwarning_popup {
 				color: #CACACA;
@@ -167,14 +142,16 @@
 					<line x1="6" y1="6" x2="18" y2="18"></line>
 					<line x1="18" y1="6" x2="6" y2="18"></line>
 				</svg>
-				<h2>${title || "Product"} contains AI-generated content</h2>
-				<p>${generateTypeDescription(aitypes)}</p>
+				<h2></h2>
+				<p></p>
 				<div class="aiwarning_bottomrow">
 					<button class="aiwarning_close button">Close</button>
 				</div>
 				<a href="${homepage}" class="aiwarning_watermark">${name} v${version}</a>
 			</div>
 		`;
+		container.querySelector("h2").textContent = `${title || "Product"} contains AI-generated content`;
+		container.querySelector("p").textContent = generateTypeDescription(aitypes);
 		function closeWarning() {
 			container.remove();
 			style.remove();
@@ -183,14 +160,11 @@
 		container.addEventListener("click", event => {
 			if (event.target === container) closeWarning();
 		});
-		container.style.opacity = 0;
 		document.body.append(container);
-		container.offsetWidth; // workaround to make sure the transition triggers
-		container.style.opacity = 1;
 	}
 
-	const {title, tags} = await fetchData();
-	const {hasai, aitypes} = checkAITags(tags);
+	const title = document.querySelector("h1.game_title[itemprop='name']").textContent;
+	const {hasai, aitypes} = getAIData();
 	const warning = document.querySelector(".aiwarning_container");
 	if (hasai && !warning) {
 		createWarning(title, aitypes);
