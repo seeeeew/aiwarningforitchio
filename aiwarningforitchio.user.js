@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI warning for itch.io
 // @namespace    https://github.com/seeeeew/aiwarningforitchio
-// @version      0.2.0
+// @version      0.2.1
 // @description  Shows a warning popup on itch.io pages of products containing AI generated content.
 // @author       seeeeew
 // @homepage     https://github.com/seeeeew/aiwarningforitchio
@@ -21,7 +21,8 @@
 
 	function getAIData() {
 		let hasai = false;
-		const tags = [...document.querySelectorAll(".more_information_toggle .info_panel_wrapper a[href^='https://itch.io/games/']")].map(a => a.href.replace(/^.*\//, ""));
+		const urls = [...document.querySelectorAll(".more_information_toggle .info_panel_wrapper a[href^='https://itch.io/']")].map(a => a.href);
+		const tags = urls.filter(url => url.match(/^https:\/\/itch.io\/[^\/]+\/[^\/]+$/)).map(url => url.replace(/^.*\//, ""));
 		const aitypes = [
 			"graphics",
 			"audio",
