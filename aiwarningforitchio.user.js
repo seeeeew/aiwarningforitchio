@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI warning for itch.io
 // @namespace    https://github.com/seeeeew/aiwarningforitchio
-// @version      0.2.1
+// @version      0.3.0
 // @description  Shows a warning popup on itch.io pages of products containing AI generated content.
 // @author       seeeeew
 // @homepage     https://github.com/seeeeew/aiwarningforitchio
@@ -37,12 +37,9 @@
 				if (type && !aitypes.includes(type)) aitypes.push(type);
 			}
 		}
-		return {hasai, aitypes};
-	}
-
-	function generateTypeDescription(aitypes) {
-		const list = [...aitypes.slice(0, -2), aitypes.slice(-2).join(" and ")].join(", ") || "content";
-		return `The creator of this product has specified that it contains AI-generated ${list}.`;
+		const aistatement = document.querySelector(".more_information_toggle .info_panel_wrapper .ai_disclosure_statement")?.textContent.trim();
+		if (aistatement && aistatement.length) hasai = true;
+		return {hasai, aidata: {aitypes, aistatement}};
 	}
 
 	function injectStyle() {
@@ -76,6 +73,10 @@
 			}
 			.aiwarning_popup p {
 				font-size: 16px;
+			}
+			.aiwarning_popup p.aiwarning_aistatement {
+				font-style: italic;
+				white-space: pre-wrap;
 			}
 			.aiwarning_bottomrow {
 				display: flex;
@@ -132,7 +133,7 @@
 		return metadata;
 	}
 
-	function createWarning(title, aitypes) {
+	function createWarning(title, {aitypes, aistatement}) {
 		const style = injectStyle();
 		const {homepage, name, version} = getMetadata();
 		const container = document.createElement("div");
@@ -152,7 +153,16 @@
 			</div>
 		`;
 		container.querySelector("h2").textContent = `${title || "Product"} contains AI-generated content`;
-		container.querySelector("p").textContent = generateTypeDescription(aitypes);
+		const aitypelist = [...aitypes.slice(0, -2), aitypes.slice(-2).join(" and ")].join(", ") || "content";
+		const hasaistatement = (aistatement && aistatement.length);
+		const description = container.querySelector("p");
+		description.textContent = `The creator of this product has specified that it contains AI-generated ${aitypelist}${hasaistatement ? " and added the following statement:" : "."}`;
+		if (hasaistatement) {
+			const p = document.createElement("p");
+			p.classList.add("aiwarning_aistatement");
+			p.textContent = aistatement;
+			description.after(p);
+		}
 		function closeWarning() {
 			container.remove();
 			style.remove();
@@ -165,10 +175,10 @@
 	}
 
 	const title = document.querySelector("h1.game_title[itemprop='name']").textContent;
-	const {hasai, aitypes} = getAIData();
+	const {hasai, aidata} = getAIData();
 	const warning = document.querySelector(".aiwarning_container");
 	if (hasai && !warning) {
-		createWarning(title, aitypes);
+		createWarning(title, aidata);
 	}
 
 })();
